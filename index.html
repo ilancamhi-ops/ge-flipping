@@ -71,7 +71,7 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
 </style>
 </head>
 <body>
-<header><h1>Grand Exchange · Flipping</h1><span id="status">Cargando precios…</span></header>
+<header><h1>Grand Exchange · Flipping</h1><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="status">Cargando precios…</span><button id="ref">↻ Actualizar ahora</button></div></header>
 <div id="err"></div>
 <details class="f" id="fd" open><summary>Filtros</summary>
 <div class="bar">
@@ -85,7 +85,6 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
   <label class="chk"><input type="checkbox" id="f2p"> Solo F2P</label>
   <label class="chk"><input type="checkbox" id="wl"> Solo watchlist</label>
   <label class="sortm">Ordenar por<select id="sortm"></select></label>
-  <button id="ref">Actualizar</button>
 </div></details>
 <div class="wrap">
   <h2 id="tt" style="font:700 20px/1.2 Cinzel,serif;margin:4px 0 10px">Mejores flips ahora</h2>
@@ -131,7 +130,7 @@ $('hd').addEventListener('click',e=>{const k=e.target.closest('th')?.dataset.k;i
  st.dir=st.sort===k?-st.dir:(k==='name'?1:-1);st.sort=k;save();render()});
 $('tb').addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const id=+b.dataset.id;
  watch.has(id)?watch.delete(id):watch.add(id);save();render()});
-$('ref').addEventListener('click',()=>load());
+$('ref').addEventListener('click',async()=>{const b=$('ref');b.disabled=true;b.textContent='Actualizando…';await load();b.disabled=false;b.textContent='↻ Actualizar ahora'});
 
 async function get(p){const url=API+p;try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){e.url=url;throw e}}
 
