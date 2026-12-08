@@ -141,6 +141,7 @@ async function load(){
   const [lat,a1,d1]=await Promise.all([get('latest'),get('1h'),get('24h')]);
   const L=lat.data,A=a1.data,H=d1.data;
   rows=map.map(m=>{const l=L[m.id],a=A[m.id],h=H[m.id];
+   if(/\bbond\b/i.test(m.name))return null; // sin bonds
    if(!l||!a||!h||!a.avgLowPrice||!a.avgHighPrice||!h.avgLowPrice||!h.avgHighPrice)return null;
    // precios promedio de la última hora (no una sola operación suelta)
    const lo=Math.round(a.avgLowPrice),hi=Math.round(a.avgHighPrice);
