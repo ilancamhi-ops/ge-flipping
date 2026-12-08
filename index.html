@@ -89,7 +89,7 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
   <label>Espacios del GE<input type="number" id="slots" min="1" max="8" value="8"></label>
 </div>
 <p class="note" id="mdesc" style="margin:0 max(4vw,14px)"></p>
-<section class="plan" id="plan" hidden><h2>Tu plan</h2><div class="sum" id="psum"></div><div class="scroll"><table class="stack"><thead><tr><th class="n">Ítem</th><th>Ofertar compra</th><th>Cantidad</th><th>Inversión</th><th>Ofertar venta</th><th>Profit esperado</th><th>Esperar máx.</th></tr></thead><tbody id="pb"></tbody></table></div></section>
+<section class="plan" id="plan" hidden><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><h2 id="ph">Tu plan</h2><button id="pin">📌 Fijar plan</button></div><div class="sum" id="psum"></div><div class="scroll"><table class="stack"><thead><tr><th class="n">Ítem</th><th>Ofertar compra</th><th>Cantidad</th><th>Inversión</th><th>Ofertar venta</th><th>Profit esperado</th><th>Esperar máx.</th></tr></thead><tbody id="pb"></tbody></table></div></section>
 <details class="tips"><summary>Método de FlippingOldschool: consejos</summary>
 <p class="note">Resumen de sus guías de flipping (títulos y descripciones publicados; no se pudieron ver los videos). Son de 2016–2017, antes del impuesto del 2 %.</p>
 <h4>Rápido: ítems de alto volumen</h4><ul><li>Lo que recomienda para empezar: márgenes pequeños, muchas unidades y riesgo muy bajo. Él considera alto volumen unas 500.000 transacciones diarias en ítems baratos.</li><li>Revisa tus ofertas seguido. Si no se llenan en el tiempo de "Esperar máx.", sube unos gp o cambia de ítem para que la plata siga girando.</li><li>Respeta el límite de compra: se reinicia cada 4 h.</li></ul>
@@ -255,8 +255,26 @@ function render(){
   :`<tr class="empty"><td colspan="${cols.length}" class="n old" style="padding:20px">Ningún ítem cumple los filtros. Prueba a bajar el volumen o el ROI mínimo.</td></tr>`;
 }
 // ---- plan de inversión diversificado ----
+let lastPicks=[],lastM=0;
+$('pin').addEventListener('click',()=>{
+ if(st.pinned)st.pinned=null;
+ else if(lastPicks.length)st.pinned={t:Date.now(),mode:st.mode,M:lastM,picks:lastPicks.map(({id,name,buy,sell,qty,inv,pot,wait})=>({id,name,buy,sell,qty,inv,pot,wait}))};
+ save();render()});
+function showPinned(){
+ const P=st.pinned,box=$('plan');box.hidden=false;
+ const tm=new Date(P.t).toLocaleString('es-ES',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
+ $('ph').textContent='Tu plan (fijado)';$('pin').textContent='Soltar plan';
+ const inv=P.picks.reduce((a,x)=>a+x.inv,0),pot=P.picks.reduce((a,x)=>a+x.pot,0);
+ $('psum').innerHTML=`<span>Fijado el ${esc(tm)}</span><span>Inviertes <b>${fmt(inv)}</b> de ${fmt(P.M)} gp</span><span>Profit esperado <b class="up">${fmt(pot)}</b></span><span>Debajo de cada precio, el sugerido ahora</span>`;
+ $('pb').innerHTML=P.picks.map(x=>{const n=rows.find(r=>r.id===x.id);
+  const now=(v,old,up)=>n?`<br><small class="${v===old?'old':(v>old)===up?'up':'down'}">ahora ${fmt(v)}</small>`:'';
+  return `<tr><td class="n"><a href="#" data-chart="${x.id}">${esc(x.name)}</a></td><td data-l="Ofertar compra"><b>${fmt(x.buy)}</b>${n?now(n.buy,x.buy,false):''}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Inversión">${fmt(x.inv)}</td><td data-l="Ofertar venta"><b>${fmt(x.sell)}</b>${n?now(n.sell,x.sell,true):''}</td><td data-l="Profit esperado" class="up"><b>${fmt(x.pot)}</b></td><td data-l="Esperar máx.">${waitTxt(x.wait)}</td></tr>`}).join('');
+}
 function plan(list,M){
- const box=$('plan');if(!M||!rows.length){box.hidden=true;return}
+ const box=$('plan');
+ if(st.pinned){showPinned();return}
+ $('ph').textContent='Tu plan';$('pin').textContent='📌 Fijar plan';
+ if(!M||!rows.length){box.hidden=true;return}
  const f=st.f,q=(f.q||'').toLowerCase().trim();
  // el plan usa los filtros del modo, no la búsqueda ni la watchlist
  if(f.wl||q){const now=Date.now()/1000,minv=+f.minv24||0,maxv=+f.maxv24||0,minr=+f.minr||0,maxr=+f.maxr||0,minm=+f.minm||0,age=+f.age||0;
@@ -270,6 +288,7 @@ function plan(list,M){
    if(qty*x.buy<M*0.02)continue; // no llenar espacios con montos insignificantes
    if(pot>0&&(!best||pot>best.pot))best={...x,qty,inv:qty*x.buy,pot}}
   if(!best)break;picks.push(best);used.add(best.id);rem-=best.inv}
+ lastPicks=picks;lastM=M;$('pin').disabled=!picks.length;
  box.hidden=false;
  const inv=picks.reduce((a,x)=>a+x.inv,0),pot=picks.reduce((a,x)=>a+x.pot,0);
  $('psum').innerHTML=`<span>Inviertes <b>${fmt(inv)}</b> de ${fmt(M)} gp</span><span>Profit esperado <b class="up">${fmt(pot)}</b></span><span>ROI <b>${inv?(pot/inv*100).toFixed(2):'0'} %</b></span><span>${picks.length} de ${slots} espacios</span>`+(rem>M*0.2&&picks.length?`<span>Sin usar ${fmt(rem)}: no hay más flips que cumplan los filtros con estas cantidades</span>`:'');
