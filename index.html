@@ -67,17 +67,41 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
 .box .fig{min-height:300px;margin-top:4px}
 .box a{color:var(--gold)}
 @media(max-width:700px){.dlg{padding:0}.box{border-radius:0;height:100%;max-height:none}}
+.top{padding:8px max(4vw,14px);display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{background:var(--panel);color:var(--ink);border:0;border-radius:0;font-weight:600;padding:8px 14px}
+.seg button.on{background:var(--gold);color:#1d1810}
+.plan{margin:8px max(4vw,14px) 4px;background:var(--panel);border:1px solid var(--gold);border-radius:12px;padding:12px 14px}
+.plan h2,.wrap h2{font:700 20px/1.2 Cinzel,serif;margin:0 0 6px}
+.sum{display:flex;flex-wrap:wrap;gap:4px 18px;margin:2px 0 10px;font-size:14px;color:var(--mute)}.sum b{color:var(--ink);font-size:17px}
+.plan table td,.plan table th{padding:6px 8px}
+.tips{margin:4px max(4vw,14px)}.tips summary{cursor:pointer;color:var(--gold);font-weight:600;min-height:44px;display:flex;align-items:center}
+.tips h4{margin:12px 0 2px;color:var(--gold)}.tips ul{margin:4px 0;padding-left:20px}.tips li{margin:3px 0;max-width:75ch}
 .err{background:var(--down);color:#fff;padding:10px 14px;border-radius:8px;margin:8px max(4vw,14px)}
 </style>
 </head>
 <body>
 <header><h1>Grand Exchange · Flipping</h1><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="status">Cargando precios…</span><button id="ref">↻ Actualizar ahora</button></div></header>
 <div id="err"></div>
+<div class="top">
+  <label>Modo<div class="seg" id="modes"><button data-m="fast">Rápido</button><button data-m="night">Nocturno</button><button data-m="rare">Raros</button></div></label>
+  <label>Monto a invertir (gp)<input type="number" id="maxp" min="0" step="100000" placeholder="ej. 10000000"></label>
+  <label>Espacios del GE<input type="number" id="slots" min="1" max="8" value="8"></label>
+</div>
+<p class="note" id="mdesc" style="margin:0 max(4vw,14px)"></p>
+<section class="plan" id="plan" hidden><h2>Tu plan</h2><div class="sum" id="psum"></div><div class="scroll"><table class="stack"><thead><tr><th class="n">Ítem</th><th>Ofertar compra</th><th>Cantidad</th><th>Inversión</th><th>Ofertar venta</th><th>Profit esperado</th><th>Esperar máx.</th></tr></thead><tbody id="pb"></tbody></table></div></section>
+<details class="tips"><summary>Método de FlippingOldschool: consejos</summary>
+<p class="note">Resumen de sus guías de flipping (títulos y descripciones publicados; no se pudieron ver los videos). Son de 2016–2017, antes del impuesto del 2 %.</p>
+<h4>Rápido: ítems de alto volumen</h4><ul><li>Lo que recomienda para empezar: márgenes pequeños, muchas unidades y riesgo muy bajo. Él considera alto volumen unas 500.000 transacciones diarias en ítems baratos.</li><li>Revisa tus ofertas seguido. Si no se llenan en el tiempo de "Esperar máx.", sube unos gp o cambia de ítem para que la plata siga girando.</li><li>Respeta el límite de compra: se reinicia cada 4 h.</li></ul>
+<h4>Nocturno: bot dumps y precios de 24 h</h4><ul><li>Antes de desconectarte, pon ofertas de compra bajas, cerca del mínimo de las últimas 24 h, para atrapar las ventas masivas de bots.</li><li>Al volver, vende cerca del máximo de 24 h. Como estás fuera varias horas, el límite se reinicia y puedes comprar hasta 2 límites.</li><li>Mira el gráfico del ítem antes: si el precio viene cayendo todo el día, no lo atrapes.</li></ul>
+<h4>Raros: menos de 100 al día</h4><ul><li>Márgenes muy grandes, pero pueden tardar días en venderse. Pide paciencia.</li><li>Solo con capital de sobra (él dice 10–20M como mínimo) y con una parte pequeña de tu plata.</li></ul>
+<h4>Siempre</h4><ul><li>Mira el historial, no solo el precio actual (toca un ítem para ver su gráfico).</li><li>Diversifica entre tus espacios del GE en vez de apostar todo a un ítem. El plan nunca pone más del 35 % en uno solo.</li><li>Empieza con alto volumen y escala a medida que crece tu capital.</li><li>Cuenta el impuesto: el 2 % se come los márgenes chicos (la app ya lo descuenta).</li></ul>
+</details>
 <details class="f" id="fd" open><summary>Filtros</summary>
 <div class="bar">
   <label>Buscar ítem<input type="search" id="q" placeholder="ej. rune"></label>
-  <label>Tu presupuesto (gp)<input type="number" id="maxp" min="0" step="1000"></label>
   <label>Volumen diario mín.<input type="number" id="minv24" min="0" step="100" value="2000"></label>
+  <label>Volumen diario máx.<input type="number" id="maxv24" min="0" step="10" value="0" placeholder="0 = sin límite"></label>
   <label>ROI mín. (%)<input type="number" id="minr" min="0" step="0.1" value="1"></label>
   <label>ROI máx. (%)<input type="number" id="maxr" min="0" step="1" value="20"></label>
   <label>Margen mín. (gp)<input type="number" id="minm" min="0" value="50"></label>
@@ -87,11 +111,11 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
   <label class="sortm">Ordenar por<select id="sortm"></select></label>
 </div></details>
 <div class="wrap">
-  <h2 id="tt" style="font:700 20px/1.2 Cinzel,serif;margin:4px 0 10px">Mejores flips ahora</h2>
+  <h2 id="tt" style="margin:4px 0 10px">Mejores flips ahora</h2>
   <div class="scroll"><table>
     <thead><tr id="hd"></tr></thead><tbody id="tb"></tbody>
   </table></div>
-  <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas: 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora, para que se llenen antes. Cantidad = el menor entre tu límite de compra de 4 h, tu presupuesto (si lo pones) y el 20 % de lo que se transa en 4 h en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Inversión = ofertar compra × cantidad, lo que necesitas tener para hacer la oferta. Esperar máx. = cuánto esperar a que tu oferta de compra empiece a llenarse: 3 veces el tiempo que, con tu 20 % del volumen, debería tardar la primera unidad (mínimo 5 min, máximo 30). Si pasa ese tiempo sin compras, sube la oferta unos gp o cambia de flip. Profit esperado = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
+  <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas. En modo rápido, 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora, para que se llenen antes. En nocturno, el mínimo y el máximo entre los promedios de 1 h y 24 h. En raros, los promedios de 24 h. Tu plan reparte el monto entre tus espacios del GE: en cada espacio elige el flip con más profit esperado, sin repetir ítems y sin poner más del 35 % del monto en uno solo. Cantidad = el menor entre tu límite de compra (2 límites en modo nocturno), tu monto a invertir (si lo pones) y el 20 % (25 % en raros) de lo que se transa en la ventana del modo (4 h, 8 h o 24 h) en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Inversión = ofertar compra × cantidad, lo que necesitas tener para hacer la oferta. Esperar máx. = cuánto esperar a que tu oferta de compra empiece a llenarse: 3 veces el tiempo que, con tu 20 % del volumen, debería tardar la primera unidad (mínimo 5 min, máximo 30). Si pasa ese tiempo sin compras, sube la oferta unos gp o cambia de flip. Profit esperado = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
 </div>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dt"><div class="box">
  <div class="bh"><h3 id="dt"></h3><button class="x" id="dx" aria-label="Cerrar">×</button></div>
@@ -115,10 +139,15 @@ const $=id=>document.getElementById(id);
 const fmt=n=>n==null||isNaN(n)?'–':Math.round(n).toLocaleString('es-ES');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=s=>{if(!s)return'–';const m=Math.floor((Date.now()/1000-s)/60);return m<1?'<1 min':m<60?m+' min':Math.floor(m/60)+' h'};
-let map=[],rows=[];
+let map=[],rows=[],raw=null;
+const MODES={
+ fast:{src:'1h',win:4,share:.2,lims:1,desc:'Rápido: ítems de alto volumen con precios de la última hora. Ofertas que deberían llenarse en minutos.',preset:{minv24:2000,maxv24:0,minr:1,maxr:20,minm:50,age:'30'}},
+ night:{src:'24h',win:8,share:.2,lims:2,desc:'Nocturno: ofertas bajas cerca del mínimo de 24 h para atrapar bot dumps mientras no juegas, y venta cerca del máximo de 24 h. Hasta 2 límites de compra (8 h).',preset:{minv24:500,maxv24:0,minr:2,maxr:30,minm:100,age:'0'}},
+ rare:{src:'24h',win:24,share:.25,lims:1,desc:'Raros: ítems con menos de 100 transacciones al día y márgenes grandes. Pueden tardar días; úsalo solo con una parte pequeña de tu capital.',preset:{minv24:3,maxv24:100,minr:5,maxr:0,minm:100000,age:'0'}}};
+if(!MODES[st.mode])st.mode='fast';
 const tax=(id,p)=>TAX_FREE.has(id)||p<50?0:Math.min(Math.floor(p*0.02),5e6);
 
-const ids=['q','maxp','minv24','maxr','minr','minm','age','f2p','wl'];
+const ids=['q','maxp','slots','minv24','maxv24','maxr','minr','minm','age','f2p','wl'];
 for(const id of ids){const el=$(id),v=st.f[id];if(v!==undefined){el.type==='checkbox'?el.checked=v:el.value=v}else st.f[id]=el.type==='checkbox'?el.checked:el.value;
  el.addEventListener('input',()=>{st.f[id]=el.type==='checkbox'?el.checked:el.value;save();render()})}
 
@@ -134,32 +163,52 @@ $('ref').addEventListener('click',async()=>{const b=$('ref');b.disabled=true;b.t
 
 async function get(p){const url=API+p;try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){e.url=url;throw e}}
 
+function build(){
+ if(!raw)return;const {L,A,H}=raw,M=MODES[st.mode];
+ rows=map.map(m=>{const l=L[m.id],a=A[m.id]||{},h=H[m.id];
+  if(/\bbond\b/i.test(m.name))return null; // sin bonds
+  if(!l||!h||!h.avgLowPrice||!h.avgHighPrice)return null;
+  const hv=h.highPriceVolume||0,lv=h.lowPriceVolume||0,vol=hv+lv;
+  let lo,hi,buy,sell;
+  if(M.src==='1h'){
+   if(!a.avgLowPrice||!a.avgHighPrice)return null;
+   // precios promedio de la última hora (no una sola operación suelta)
+   lo=Math.round(a.avgLowPrice);hi=Math.round(a.avgHighPrice);
+   // descartar valores atípicos: el promedio de 1 h no debe alejarse mucho del de 24 h
+   if(lo<h.avgLowPrice*0.7||hi>h.avgHighPrice*1.3)return null;
+   // oferta: 1 gp sobre el promedio de compra y 1 gp bajo el de venta, para que se llene antes
+   const tight=hi-lo<=2;buy=tight?lo:lo+1;sell=tight?hi:hi-1;
+  }else if(st.mode==='night'){
+   // oferta baja (mínimo entre 1 h y 24 h) y venta alta (máximo entre ambos)
+   lo=Math.round(Math.min(h.avgLowPrice,a.avgLowPrice||Infinity));hi=Math.round(Math.max(h.avgHighPrice,a.avgHighPrice||0));buy=lo;sell=hi;
+   if(a.avgLowPrice&&a.avgLowPrice<h.avgLowPrice*0.7)return null; // cayendo fuerte: no atrapar
+  }else{lo=Math.round(h.avgLowPrice);hi=Math.round(h.avgHighPrice);buy=lo;sell=hi}
+  // ambos lados deben tener volumen
+  if(!vol||(st.mode==='rare'?Math.min(hv,lv)<1:Math.min(hv,lv)<vol*0.15))return null;
+  const t=tax(m.id,sell),margin=sell-t-buy,lim=m.limit||null;
+  // volumen del lado más delgado en la ventana del modo; te llevas como mucho una parte
+  const sideW=Math.min(hv,lv)*M.win/24;let cap=Math.floor(sideW*M.share);if(st.mode==='rare')cap=Math.max(1,cap);
+  const base=lim?Math.min(lim*M.lims,cap):cap;
+  const wait=st.mode==='fast'?Math.min(30,Math.max(5,Math.ceil(3*60/(0.2*lv/24)))):st.mode==='night'?480:2880;
+  return{id:m.id,name:m.name,icon:m.icon,members:m.members,buy,sell,tax:t,margin,roi:margin/buy*100,vol,limit:lim,
+   base,side4h:sideW,spread:hi-lo,wait,age:Math.max(l.highTime||0,l.lowTime||0),oldest:Math.min(l.highTime||0,l.lowTime||0)}}).filter(Boolean);
+ $('status').textContent=`${rows.length.toLocaleString('es-ES')} ítems · actualizado ${new Date().toLocaleTimeString('es-ES')}`;
+}
+const waitTxt=w=>w>=2880?'1–3 días':w>=480?'Toda la noche':w+' min';
+function setMode(m,apply){st.mode=m;
+ document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ $('mdesc').textContent=MODES[m].desc;
+ if(apply)for(const [k,v] of Object.entries(MODES[m].preset)){st.f[k]=String(v);$(k).value=v}
+ save();build();render()}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.m!==st.mode)setMode(b.dataset.m,true)});
 async function load(){
  $('status').textContent='Actualizando…';
  try{
   if(!map.length)map=await get('mapping');
   const [lat,a1,d1]=await Promise.all([get('latest'),get('1h'),get('24h')]);
-  const L=lat.data,A=a1.data,H=d1.data;
-  rows=map.map(m=>{const l=L[m.id],a=A[m.id],h=H[m.id];
-   if(/\bbond\b/i.test(m.name))return null; // sin bonds
-   if(!l||!a||!h||!a.avgLowPrice||!a.avgHighPrice||!h.avgLowPrice||!h.avgHighPrice)return null;
-   // precios promedio de la última hora (no una sola operación suelta)
-   const lo=Math.round(a.avgLowPrice),hi=Math.round(a.avgHighPrice);
-   // oferta recomendada: 1 gp sobre el promedio de compra y 1 gp bajo el de venta, para que se llene antes
-   const tight=hi-lo<=2;const buy=tight?lo:lo+1,sell=tight?hi:hi-1;
-   const hv=h.highPriceVolume||0,lv=h.lowPriceVolume||0,vol=hv+lv;
-   // descartar valores atípicos: el promedio de 1h no debe alejarse mucho del de 24h, y ambos lados deben tener volumen
-   if(lo<h.avgLowPrice*0.7||hi>h.avgHighPrice*1.3)return null;
-   if(!vol||Math.min(hv,lv)<vol*0.15)return null;
-   const t=tax(m.id,sell),margin=sell-t-buy;
-   const lim=m.limit||null;
-   // volumen del lado más delgado en una ventana de 4 h; asumimos que te llevas como mucho el 20 %
-   const side4h=Math.min(hv,lv)/6;const cap=Math.floor(side4h*0.2);const base=lim?Math.min(lim,cap):cap;
-   const spread=hi-lo;
-   return{id:m.id,name:m.name,icon:m.icon,members:m.members,buy,sell,tax:t,margin,roi:margin/buy*100,vol,limit:lim,
-    base,side4h,spread,wait:Math.min(30,Math.max(5,Math.ceil(3*60/(0.2*lv/24)))),age:Math.max(l.highTime||0,l.lowTime||0),oldest:Math.min(l.highTime||0,l.lowTime||0)}}).filter(Boolean);
+  raw={L:lat.data,A:a1.data,H:d1.data};build();
+
   $('err').innerHTML='';
-  $('status').textContent=`${rows.length.toLocaleString('es-ES')} ítems · actualizado ${new Date().toLocaleTimeString('es-ES')}`;
   render();
  }catch(e){
   const where=location.protocol==='file:'?'archivo local':location.protocol.startsWith('http')?location.host:location.protocol;
@@ -172,13 +221,14 @@ async function load(){
 }
 
 function render(){
- const f=st.f,q=(f.q||'').toLowerCase().trim(),maxp=+f.maxp||0,minv=+(f.minv24??2000)||0,minr=+f.minr||0,minm=+f.minm||0,maxr=+(f.maxr??20)||0,age=+f.age||0;
+ const f=st.f,q=(f.q||'').toLowerCase().trim(),maxp=+f.maxp||0,minv=+(f.minv24??2000)||0,minr=+f.minr||0,minm=+f.minm||0,maxr=+(f.maxr??20)||0,maxv=+f.maxv24||0,age=+f.age||0;
  const now=Date.now()/1000;
  let r=rows.filter(x=>{
   if(f.wl&&!watch.has(x.id))return false;
   if(q&&!x.name.toLowerCase().includes(q))return false;
   if(f.f2p&&x.members)return false;
   if(f.wl||q)return true; // en la watchlist o al buscar, no ocultar por márgenes
+  if(maxv&&x.vol>maxv)return false;
   if(x.vol<minv||x.roi<minr||x.margin<minm||(maxr&&x.roi>maxr))return false;
   if(age&&now-x.oldest>age*60)return false;
   return true});
@@ -186,6 +236,7 @@ function render(){
   // impacto en el precio: cuanto más compras respecto al volumen, más tienes que subir tu oferta y bajar tu venta
   const slip=x.side4h?x.spread*0.5*qty/x.side4h:0;return{...x,qty,inv:x.buy*qty,pot:Math.floor((x.margin-slip)*qty)}});
  if(!(f.wl||q))r=r.filter(x=>x.qty>0);
+ plan(r,maxp);
  const k=st.sort,d=st.dir;
  r.sort((a,b)=>k==='name'?d*a.name.localeCompare(b.name):d*((a[k]??-Infinity)-(b[k]??-Infinity)));
  document.querySelectorAll('#hd th').forEach(th=>{const on=th.dataset.k===k;th.classList.toggle('on',on);
@@ -200,12 +251,34 @@ function render(){
   <td class="n">${icon}<a href="#" data-chart="${x.id}">${esc(x.name)}</a>${x.members?'':' <small class="old">F2P</small>'}</td>
   <td data-l="Ofertar compra"><b>${fmt(x.buy)}</b></td><td data-l="Ofertar venta"><b>${fmt(x.sell)}</b></td><td data-l="Impuesto" class="old">${fmt(x.tax)}</td>
   <td data-l="Margen" class="${cls}">${fmt(x.margin)}</td><td data-l="ROI %" class="${cls}">${x.roi.toFixed(2)}</td>
-  <td data-l="Vol. 24h">${fmt(x.vol)}</td><td data-l="Límite">${fmt(x.limit)}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Inversión">${fmt(x.inv)}</td><td data-l="Esperar máx.">${x.wait} min</td><td data-l="Profit esperado" class="${cls}"><b>${fmt(x.pot)}</b></td><td data-l="Últ. op." class="${stale}">${ago(x.oldest)}</td></tr>`}).join('')
+  <td data-l="Vol. 24h">${fmt(x.vol)}</td><td data-l="Límite">${fmt(x.limit)}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Inversión">${fmt(x.inv)}</td><td data-l="Esperar máx.">${waitTxt(x.wait)}</td><td data-l="Profit esperado" class="${cls}"><b>${fmt(x.pot)}</b></td><td data-l="Últ. op." class="${stale}">${ago(x.oldest)}</td></tr>`}).join('')
   :`<tr class="empty"><td colspan="${cols.length}" class="n old" style="padding:20px">Ningún ítem cumple los filtros. Prueba a bajar el volumen o el ROI mínimo.</td></tr>`;
+}
+// ---- plan de inversión diversificado ----
+function plan(list,M){
+ const box=$('plan');if(!M||!rows.length){box.hidden=true;return}
+ const f=st.f,q=(f.q||'').toLowerCase().trim();
+ // el plan usa los filtros del modo, no la búsqueda ni la watchlist
+ if(f.wl||q){const now=Date.now()/1000,minv=+f.minv24||0,maxv=+f.maxv24||0,minr=+f.minr||0,maxr=+f.maxr||0,minm=+f.minm||0,age=+f.age||0;
+  list=rows.filter(x=>!(f.f2p&&x.members)&&!(maxv&&x.vol>maxv)&&x.vol>=minv&&x.roi>=minr&&x.margin>=minm&&!(maxr&&x.roi>maxr)&&!(age&&now-x.oldest>age*60))}
+ const slots=Math.max(1,Math.min(8,+f.slots||8)),capItem=M*Math.max(0.35,1/slots);
+ const picks=[],used=new Set();let rem=M;
+ for(let s=0;s<slots;s++){let best=null;
+  for(const x of list){if(used.has(x.id))continue;
+   const qty=Math.min(x.base,Math.floor(Math.min(rem,capItem)/x.buy));if(qty<=0)continue;
+   const slip=x.side4h?x.spread*0.5*qty/x.side4h:0,pot=Math.floor((x.margin-slip)*qty);
+   if(qty*x.buy<M*0.02)continue; // no llenar espacios con montos insignificantes
+   if(pot>0&&(!best||pot>best.pot))best={...x,qty,inv:qty*x.buy,pot}}
+  if(!best)break;picks.push(best);used.add(best.id);rem-=best.inv}
+ box.hidden=false;
+ const inv=picks.reduce((a,x)=>a+x.inv,0),pot=picks.reduce((a,x)=>a+x.pot,0);
+ $('psum').innerHTML=`<span>Inviertes <b>${fmt(inv)}</b> de ${fmt(M)} gp</span><span>Profit esperado <b class="up">${fmt(pot)}</b></span><span>ROI <b>${inv?(pot/inv*100).toFixed(2):'0'} %</b></span><span>${picks.length} de ${slots} espacios</span>`+(rem>M*0.2&&picks.length?`<span>Sin usar ${fmt(rem)}: no hay más flips que cumplan los filtros con estas cantidades</span>`:'');
+ $('pb').innerHTML=picks.length?picks.map(x=>`<tr><td class="n"><a href="#" data-chart="${x.id}">${esc(x.name)}</a></td><td data-l="Ofertar compra"><b>${fmt(x.buy)}</b></td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Inversión">${fmt(x.inv)}</td><td data-l="Ofertar venta"><b>${fmt(x.sell)}</b></td><td data-l="Profit esperado" class="up"><b>${fmt(x.pot)}</b></td><td data-l="Esperar máx.">${waitTxt(x.wait)}</td></tr>`).join('')
+  :`<tr><td class="n old" colspan="7">No hay flips que cumplan los filtros con este monto. Prueba a subir el monto o a aflojar los filtros.</td></tr>`;
 }
 // ---- gráfico de 6 h ----
 const dlg=$('dlg'),svg=$('ch');let cur=null,ts=[];
-$('tb').addEventListener('click',e=>{const a=e.target.closest('[data-chart]');if(!a)return;e.preventDefault();openChart(+a.dataset.chart)});
+for(const el of [$('tb'),$('pb')])el.addEventListener('click',e=>{const a=e.target.closest('[data-chart]');if(!a)return;e.preventDefault();openChart(+a.dataset.chart)});
 const close=()=>{dlg.hidden=true;cur=null};
 $('dx').addEventListener('click',close);dlg.addEventListener('click',e=>{if(e.target===dlg)close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close()});
@@ -237,6 +310,7 @@ function draw(){
  svg.innerHTML=ticks+bars+ref+line('avgLowPrice','#6cb6ff')+line('avgHighPrice','var(--gold)')+hrs;
 }
 const ro=new ResizeObserver(draw);ro.observe(svg);
+setMode(st.mode,false);
 load();setInterval(load,60000);
 }
 </script>
