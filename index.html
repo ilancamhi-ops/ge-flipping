@@ -65,7 +65,7 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
 <details class="f" id="fd" open><summary>Filtros</summary>
 <div class="bar">
   <label>Buscar ítem<input type="search" id="q" placeholder="ej. rune"></label>
-  <label>Presupuesto máx. (gp)<input type="number" id="maxp" min="0" step="1000"></label>
+  <label>Tu presupuesto (gp)<input type="number" id="maxp" min="0" step="1000"></label>
   <label>Volumen diario mín.<input type="number" id="minv24" min="0" step="100" value="2000"></label>
   <label>ROI mín. (%)<input type="number" id="minr" min="0" step="0.1" value="1"></label>
   <label>ROI máx. (%)<input type="number" id="maxr" min="0" step="1" value="20"></label>
@@ -81,7 +81,7 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
   <div class="scroll"><table>
     <thead><tr id="hd"></tr></thead><tbody id="tb"></tbody>
   </table></div>
-  <p class="note">Compra y venta = precios promedio de la última hora en cada lado (no la última operación suelta). Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Profit/límite = margen × límite de compra de 4 h (o 1/6 del volumen diario si es menor, que es lo que se mueve en una ventana de 4 h). Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
+  <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas: 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora, para que se llenen antes. Cantidad = el menor entre tu límite de compra de 4 h, tu presupuesto (si lo pones) y el 20 % de lo que se transa en 4 h en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Profit est. = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
 </div>
 <script>
 {
@@ -89,8 +89,8 @@ const API='https://prices.runescape.wiki/api/v1/osrs/';
 const KEY='geflip.v1';
 const TAX_FREE=new Set([13190]); // Old school bond
 const cols=[
- ['w','★'],['name','Ítem'],['buy','Compra'],['sell','Venta'],['tax','Impuesto'],['margin','Margen'],['roi','ROI %'],
- ['vol','Vol. 24h'],['limit','Límite'],['pot','Profit/límite'],['age','Últ. op.']];
+ ['w','★'],['name','Ítem'],['buy','Ofertar compra'],['sell','Ofertar venta'],['tax','Impuesto'],['margin','Margen'],['roi','ROI %'],
+ ['vol','Vol. 24h'],['limit','Límite'],['qty','Cantidad'],['pot','Profit est.'],['age','Últ. op.']];
 let st={sort:'pot',dir:-1,watch:[],f:{}};
 try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const watch=new Set(st.watch);
@@ -103,7 +103,7 @@ let map=[],rows=[];
 const tax=(id,p)=>TAX_FREE.has(id)||p<50?0:Math.min(Math.floor(p*0.02),5e6);
 
 const ids=['q','maxp','minv24','maxr','minr','minm','age','f2p','wl'];
-for(const id of ids){const el=$(id),v=st.f[id];if(v!==undefined){el.type==='checkbox'?el.checked=v:el.value=v}
+for(const id of ids){const el=$(id),v=st.f[id];if(v!==undefined){el.type==='checkbox'?el.checked=v:el.value=v}else st.f[id]=el.type==='checkbox'?el.checked:el.value;
  el.addEventListener('input',()=>{st.f[id]=el.type==='checkbox'?el.checked:el.value;save();render()})}
 
 $('sortm').innerHTML=cols.filter(c=>c[0]!=='w').map(([k,t])=>`<option value="${k}">${t}</option>`).join('');
@@ -127,15 +127,20 @@ async function load(){
   rows=map.map(m=>{const l=L[m.id],a=A[m.id],h=H[m.id];
    if(!l||!a||!h||!a.avgLowPrice||!a.avgHighPrice||!h.avgLowPrice||!h.avgHighPrice)return null;
    // precios promedio de la última hora (no una sola operación suelta)
-   const buy=a.avgLowPrice,sell=a.avgHighPrice;
+   const lo=Math.round(a.avgLowPrice),hi=Math.round(a.avgHighPrice);
+   // oferta recomendada: 1 gp sobre el promedio de compra y 1 gp bajo el de venta, para que se llene antes
+   const tight=hi-lo<=2;const buy=tight?lo:lo+1,sell=tight?hi:hi-1;
    const hv=h.highPriceVolume||0,lv=h.lowPriceVolume||0,vol=hv+lv;
    // descartar valores atípicos: el promedio de 1h no debe alejarse mucho del de 24h, y ambos lados deben tener volumen
-   if(buy<h.avgLowPrice*0.7||sell>h.avgHighPrice*1.3)return null;
+   if(lo<h.avgLowPrice*0.7||hi>h.avgHighPrice*1.3)return null;
    if(!vol||Math.min(hv,lv)<vol*0.15)return null;
    const t=tax(m.id,sell),margin=sell-t-buy;
-   const lim=m.limit||null;const cap=Math.floor(vol/6);const qty=lim?Math.min(lim,cap):cap;
+   const lim=m.limit||null;
+   // volumen del lado más delgado en una ventana de 4 h; asumimos que te llevas como mucho el 20 %
+   const side4h=Math.min(hv,lv)/6;const cap=Math.floor(side4h*0.2);const base=lim?Math.min(lim,cap):cap;
+   const spread=hi-lo;
    return{id:m.id,name:m.name,icon:m.icon,members:m.members,buy,sell,tax:t,margin,roi:margin/buy*100,vol,limit:lim,
-    pot:margin*qty,age:Math.max(l.highTime||0,l.lowTime||0),oldest:Math.min(l.highTime||0,l.lowTime||0)}}).filter(Boolean);
+    base,side4h,spread,age:Math.max(l.highTime||0,l.lowTime||0),oldest:Math.min(l.highTime||0,l.lowTime||0)}}).filter(Boolean);
   $('err').innerHTML='';
   $('status').textContent=`${rows.length.toLocaleString('es-ES')} ítems · actualizado ${new Date().toLocaleTimeString('es-ES')}`;
   render();
@@ -157,10 +162,13 @@ function render(){
   if(q&&!x.name.toLowerCase().includes(q))return false;
   if(f.f2p&&x.members)return false;
   if(f.wl||q)return true; // en la watchlist o al buscar, no ocultar por márgenes
-  if(maxp&&x.buy>maxp)return false;
   if(x.vol<minv||x.roi<minr||x.margin<minm||(maxr&&x.roi>maxr))return false;
   if(age&&now-x.oldest>age*60)return false;
   return true});
+ r=r.map(x=>{const qty=maxp?Math.min(x.base,Math.floor(maxp/x.buy)):x.base;
+  // impacto en el precio: cuanto más compras respecto al volumen, más tienes que subir tu oferta y bajar tu venta
+  const slip=x.side4h?x.spread*0.5*qty/x.side4h:0;return{...x,qty,pot:Math.floor((x.margin-slip)*qty)}});
+ if(!(f.wl||q))r=r.filter(x=>x.qty>0);
  const k=st.sort,d=st.dir;
  r.sort((a,b)=>k==='name'?d*a.name.localeCompare(b.name):d*((a[k]??-Infinity)-(b[k]??-Infinity)));
  document.querySelectorAll('#hd th').forEach(th=>{const on=th.dataset.k===k;th.classList.toggle('on',on);
@@ -173,9 +181,9 @@ function render(){
   const cls=x.margin>0?'up':'down';const stale=now-x.oldest>3600?'old':'';
   return `<tr><td class="s"><button class="star ${watch.has(x.id)?'on':''}" data-id="${x.id}" aria-label="Watchlist">★</button></td>
   <td class="n">${icon}<a href="https://prices.runescape.wiki/osrs/item/${x.id}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.members?'':' <small class="old">F2P</small>'}</td>
-  <td data-l="Compra">${fmt(x.buy)}</td><td data-l="Venta">${fmt(x.sell)}</td><td data-l="Impuesto" class="old">${fmt(x.tax)}</td>
+  <td data-l="Ofertar compra"><b>${fmt(x.buy)}</b></td><td data-l="Ofertar venta"><b>${fmt(x.sell)}</b></td><td data-l="Impuesto" class="old">${fmt(x.tax)}</td>
   <td data-l="Margen" class="${cls}">${fmt(x.margin)}</td><td data-l="ROI %" class="${cls}">${x.roi.toFixed(2)}</td>
-  <td data-l="Vol. 24h">${fmt(x.vol)}</td><td data-l="Límite">${fmt(x.limit)}</td><td data-l="Profit/límite" class="${cls}">${fmt(x.pot)}</td><td data-l="Últ. op." class="${stale}">${ago(x.oldest)}</td></tr>`}).join('')
+  <td data-l="Vol. 24h">${fmt(x.vol)}</td><td data-l="Límite">${fmt(x.limit)}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Profit est." class="${cls}"><b>${fmt(x.pot)}</b></td><td data-l="Últ. op." class="${stale}">${ago(x.oldest)}</td></tr>`}).join('')
   :`<tr class="empty"><td colspan="${cols.length}" class="n old" style="padding:20px">Ningún ítem cumple los filtros. Prueba a bajar el volumen o el ROI mínimo.</td></tr>`;
 }
 load();setInterval(load,60000);
