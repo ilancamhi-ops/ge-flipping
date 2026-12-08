@@ -159,7 +159,7 @@ $('hd').addEventListener('click',e=>{const k=e.target.closest('th')?.dataset.k;i
  st.dir=st.sort===k?-st.dir:(k==='name'?1:-1);st.sort=k;save();render()});
 $('tb').addEventListener('click',e=>{const b=e.target.closest('.star');if(!b)return;const id=+b.dataset.id;
  watch.has(id)?watch.delete(id):watch.add(id);save();render()});
-$('ref').addEventListener('click',async()=>{const b=$('ref');b.disabled=true;b.textContent='Actualizando…';await load();b.disabled=false;b.textContent='↻ Actualizar ahora'});
+$('ref').addEventListener('click',async()=>{const b=$('ref');b.disabled=true;b.textContent='Actualizando…';await load();refreshPinned();b.disabled=false;b.textContent='↻ Actualizar ahora'});
 
 async function get(p){const url=API+p;try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}catch(e){e.url=url;throw e}}
 
@@ -260,12 +260,19 @@ $('pin').addEventListener('click',()=>{
  if(st.pinned)st.pinned=null;
  else if(lastPicks.length)st.pinned={t:Date.now(),mode:st.mode,M:lastM,picks:lastPicks.map(({id,name,buy,sell,qty,inv,pot,wait})=>({id,name,buy,sell,qty,inv,pot,wait}))};
  save();render()});
+// al pulsar Actualizar ahora: precios nuevos para los mismos ítems y cantidades; el reloj no se reinicia
+function refreshPinned(){const P=st.pinned;if(!P||!rows.length)return;let ch=0;
+ P.picks=P.picks.map(x=>{const n=rows.find(r=>r.id===x.id);if(!n)return x;
+  const slip=n.side4h?n.spread*0.5*x.qty/n.side4h:0;ch++;
+  return{...x,buy:n.buy,sell:n.sell,inv:n.buy*x.qty,pot:Math.floor((n.margin-slip)*x.qty)}});
+ P.upd=Date.now();save();render();
+ $('status').textContent+=` · plan actualizado (${ch} de ${P.picks.length} ítems)`}
 function showPinned(){
  const P=st.pinned,box=$('plan');box.hidden=false;
  const tm=new Date(P.t).toLocaleString('es-ES',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
  $('ph').textContent='Tu plan (fijado)';$('pin').textContent='Soltar plan';$('plan').querySelector('th:last-child').textContent='Tiempo restante';
  const inv=P.picks.reduce((a,x)=>a+x.inv,0),pot=P.picks.reduce((a,x)=>a+x.pot,0);
- $('psum').innerHTML=`<span>Fijado el ${esc(tm)}</span><span>Inviertes <b>${fmt(inv)}</b> de ${fmt(P.M)} gp</span><span>Profit esperado <b class="up">${fmt(pot)}</b></span><span>Límite de compra se reinicia en <b data-end="${P.t+4*3600e3}" data-done="ya"></b></span><span>Debajo de cada precio, el sugerido ahora</span>`;
+ $('psum').innerHTML=`<span>Fijado el ${esc(tm)}${P.upd?' · precios al '+esc(new Date(P.upd).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})):''}</span><span>Inviertes <b>${fmt(inv)}</b> de ${fmt(P.M)} gp</span><span>Profit esperado <b class="up">${fmt(pot)}</b></span><span>Límite de compra se reinicia en <b data-end="${P.t+4*3600e3}" data-done="ya"></b></span><span>Debajo de cada precio, el sugerido ahora</span>`;
  $('pb').innerHTML=P.picks.map(x=>{const n=rows.find(r=>r.id===x.id);
   const now=(v,old,up)=>n?`<br><small class="${v===old?'old':(v>old)===up?'up':'down'}">ahora ${fmt(v)}</small>`:'';
   return `<tr><td class="n"><a href="#" data-chart="${x.id}">${esc(x.name)}</a></td><td data-l="Ofertar compra"><b>${fmt(x.buy)}</b>${n?now(n.buy,x.buy,false):''}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Inversión">${fmt(x.inv)}</td><td data-l="Ofertar venta"><b>${fmt(x.sell)}</b>${n?now(n.sell,x.sell,true):''}</td><td data-l="Profit esperado" class="up"><b>${fmt(x.pot)}</b></td><td data-l="Tiempo restante"><b data-end="${P.t+x.wait*60e3}" data-done="⏰ Si no compra nada, sube la oferta o cambia de flip"></b></td></tr>`}).join('');
