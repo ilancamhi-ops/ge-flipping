@@ -81,7 +81,7 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
   <div class="scroll"><table>
     <thead><tr id="hd"></tr></thead><tbody id="tb"></tbody>
   </table></div>
-  <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas: 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora, para que se llenen antes. Cantidad = el menor entre tu límite de compra de 4 h, tu presupuesto (si lo pones) y el 20 % de lo que se transa en 4 h en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Profit est. = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
+  <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas: 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora, para que se llenen antes. Cantidad = el menor entre tu límite de compra de 4 h, tu presupuesto (si lo pones) y el 20 % de lo que se transa en 4 h en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Profit esperado = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
 </div>
 <script>
 {
@@ -90,7 +90,7 @@ const KEY='geflip.v1';
 const TAX_FREE=new Set([13190]); // Old school bond
 const cols=[
  ['w','★'],['name','Ítem'],['buy','Ofertar compra'],['sell','Ofertar venta'],['tax','Impuesto'],['margin','Margen'],['roi','ROI %'],
- ['vol','Vol. 24h'],['limit','Límite'],['qty','Cantidad'],['pot','Profit est.'],['age','Últ. op.']];
+ ['vol','Vol. 24h'],['limit','Límite'],['qty','Cantidad'],['pot','Profit esperado'],['age','Últ. op.']];
 let st={sort:'pot',dir:-1,watch:[],f:{}};
 try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const watch=new Set(st.watch);
@@ -183,7 +183,7 @@ function render(){
   <td class="n">${icon}<a href="https://prices.runescape.wiki/osrs/item/${x.id}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.members?'':' <small class="old">F2P</small>'}</td>
   <td data-l="Ofertar compra"><b>${fmt(x.buy)}</b></td><td data-l="Ofertar venta"><b>${fmt(x.sell)}</b></td><td data-l="Impuesto" class="old">${fmt(x.tax)}</td>
   <td data-l="Margen" class="${cls}">${fmt(x.margin)}</td><td data-l="ROI %" class="${cls}">${x.roi.toFixed(2)}</td>
-  <td data-l="Vol. 24h">${fmt(x.vol)}</td><td data-l="Límite">${fmt(x.limit)}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Profit est." class="${cls}"><b>${fmt(x.pot)}</b></td><td data-l="Últ. op." class="${stale}">${ago(x.oldest)}</td></tr>`}).join('')
+  <td data-l="Vol. 24h">${fmt(x.vol)}</td><td data-l="Límite">${fmt(x.limit)}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Profit esperado" class="${cls}"><b>${fmt(x.pot)}</b></td><td data-l="Últ. op." class="${stale}">${ago(x.oldest)}</td></tr>`}).join('')
   :`<tr class="empty"><td colspan="${cols.length}" class="n old" style="padding:20px">Ningún ítem cumple los filtros. Prueba a bajar el volumen o el ROI mínimo.</td></tr>`;
 }
 load();setInterval(load,60000);
