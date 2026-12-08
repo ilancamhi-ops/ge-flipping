@@ -56,6 +56,17 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
  td.s{position:absolute;top:4px;right:4px}
  .star{min-height:44px;min-width:44px;font-size:24px}
 }
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.dlg[hidden]{display:none}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(820px,100%);max-height:100%;overflow:auto;padding:14px 16px}
+.box h3{font:700 20px/1.2 Cinzel,serif;margin:0;color:var(--gold);flex:1}
+.bh{display:flex;align-items:center;gap:10px}
+.x{background:none;color:var(--ink);font-size:26px;padding:0 10px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin:6px 0}
+.lg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px}
+.box .fig{min-height:300px;margin-top:4px}
+.box a{color:var(--gold)}
+@media(max-width:700px){.dlg{padding:0}.box{border-radius:0;height:100%;max-height:none}}
 .err{background:var(--down);color:#fff;padding:10px 14px;border-radius:8px;margin:8px max(4vw,14px)}
 </style>
 </head>
@@ -83,6 +94,12 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
   </table></div>
   <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas: 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora, para que se llenen antes. Cantidad = el menor entre tu límite de compra de 4 h, tu presupuesto (si lo pones) y el 20 % de lo que se transa en 4 h en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Profit esperado = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
 </div>
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dt"><div class="box">
+ <div class="bh"><h3 id="dt"></h3><button class="x" id="dx" aria-label="Cerrar">×</button></div>
+ <div class="lg"><span><i style="background:#6cb6ff"></i>Compra (precio promedio al que se vendió al instante)</span><span><i style="background:var(--gold)"></i>Venta (precio promedio al que se compró al instante)</span><span><i style="border-top:2px dashed var(--mute);height:0"></i>Tus ofertas sugeridas</span></div>
+ <div class="fig"><svg id="ch"></svg></div>
+ <p class="note" id="di"></p>
+</div></div>
 <script>
 {
 const API='https://prices.runescape.wiki/api/v1/osrs/';
@@ -180,12 +197,46 @@ function render(){
   const icon=x.icon?`<img loading="lazy" alt="" src="https://oldschool.runescape.wiki/images/${encodeURIComponent(x.icon.replace(/ /g,'_'))}">`:'';
   const cls=x.margin>0?'up':'down';const stale=now-x.oldest>3600?'old':'';
   return `<tr><td class="s"><button class="star ${watch.has(x.id)?'on':''}" data-id="${x.id}" aria-label="Watchlist">★</button></td>
-  <td class="n">${icon}<a href="https://prices.runescape.wiki/osrs/item/${x.id}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.members?'':' <small class="old">F2P</small>'}</td>
+  <td class="n">${icon}<a href="#" data-chart="${x.id}">${esc(x.name)}</a>${x.members?'':' <small class="old">F2P</small>'}</td>
   <td data-l="Ofertar compra"><b>${fmt(x.buy)}</b></td><td data-l="Ofertar venta"><b>${fmt(x.sell)}</b></td><td data-l="Impuesto" class="old">${fmt(x.tax)}</td>
   <td data-l="Margen" class="${cls}">${fmt(x.margin)}</td><td data-l="ROI %" class="${cls}">${x.roi.toFixed(2)}</td>
   <td data-l="Vol. 24h">${fmt(x.vol)}</td><td data-l="Límite">${fmt(x.limit)}</td><td data-l="Cantidad"><b>${fmt(x.qty)}</b></td><td data-l="Profit esperado" class="${cls}"><b>${fmt(x.pot)}</b></td><td data-l="Últ. op." class="${stale}">${ago(x.oldest)}</td></tr>`}).join('')
   :`<tr class="empty"><td colspan="${cols.length}" class="n old" style="padding:20px">Ningún ítem cumple los filtros. Prueba a bajar el volumen o el ROI mínimo.</td></tr>`;
 }
+// ---- gráfico de 6 h ----
+const dlg=$('dlg'),svg=$('ch');let cur=null,ts=[];
+$('tb').addEventListener('click',e=>{const a=e.target.closest('[data-chart]');if(!a)return;e.preventDefault();openChart(+a.dataset.chart)});
+const close=()=>{dlg.hidden=true;cur=null};
+$('dx').addEventListener('click',close);dlg.addEventListener('click',e=>{if(e.target===dlg)close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close()});
+async function openChart(id){
+ cur=rows.find(r=>r.id===id)||{id,name:(map.find(m=>m.id===id)||{}).name||''};
+ $('dt').textContent=cur.name;$('di').textContent='Cargando…';ts=[];svg.innerHTML='';dlg.hidden=false;$('dx').focus();
+ try{const j=await get('timeseries?timestep=5m&id='+id);if(!cur||cur.id!==id)return;
+  const from=Date.now()/1000-6*3600;ts=(j.data||[]).filter(p=>p.timestamp>=from);draw();
+  const vb=ts.reduce((a,p)=>a+(p.lowPriceVolume||0),0),vs=ts.reduce((a,p)=>a+(p.highPriceVolume||0),0);
+  $('di').innerHTML=`Últimas 6 h, en tramos de 5 min. Volumen: ${fmt(vb)} vendidos al instante y ${fmt(vs)} comprados al instante.`+
+   (cur.buy?` Oferta sugerida: compra a ${fmt(cur.buy)}, venta a ${fmt(cur.sell)}.`:'')+
+   ` <a href="https://prices.runescape.wiki/osrs/item/${id}" target="_blank" rel="noopener">Ver en la Wiki</a>`;
+ }catch(e){$('di').textContent='No se pudo cargar el historial ('+e.message+').'}
+}
+function draw(){
+ if(dlg.hidden||!ts.length){if(!dlg.hidden&&cur)svg.innerHTML='';return}
+ const W=svg.clientWidth,H=svg.clientHeight,pl=W<520?52:70,pr=10,pt=10,pb=26,vh=40;
+ const vals=ts.flatMap(p=>[p.avgHighPrice,p.avgLowPrice]).filter(Boolean);if(cur.buy)vals.push(cur.buy,cur.sell);
+ if(!vals.length){svg.innerHTML='';$('di').textContent='Sin operaciones en las últimas 6 h.';return}
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.08||hi*0.01||1;lo-=pad;hi+=pad;
+ const t1=Date.now()/1000,t0=t1-6*3600,X=t=>pl+(t-t0)/(t1-t0)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb-vh);
+ const line=(k,c)=>{let d='',pen=false;for(const p of ts){const v=p[k];if(!v){pen=false;continue}d+=(pen?'L':'M')+X(p.timestamp).toFixed(1)+','+Y(v).toFixed(1);pen=true}
+  return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`};
+ const vmax=Math.max(1,...ts.map(p=>(p.highPriceVolume||0)+(p.lowPriceVolume||0))),bw=Math.max(1,(W-pl-pr)/72-1);
+ const bars=ts.map(p=>{const v=(p.highPriceVolume||0)+(p.lowPriceVolume||0),h=v/vmax*(vh-6);return `<rect x="${(X(p.timestamp)-bw/2).toFixed(1)}" y="${(H-pb-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="var(--line)"/>`}).join('');
+ const ticks=[0,1,2,3,4].map(i=>lo+(hi-lo)*i/4).map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${fmt(v)}</text>`).join('');
+ const hrs=[6,4,2,0].map(h=>{const t=t1-h*3600,x=X(t);return `<text x="${x}" y="${H-8}" text-anchor="${h===6?'start':h===0?'end':'middle'}" font-size="12" fill="var(--mute)">${h?'-'+h+' h':'ahora'}</text>`}).join('');
+ const ref=cur.buy?[[cur.buy,'#6cb6ff'],[cur.sell,'var(--gold)']].map(([v,c])=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-dasharray="5 4" opacity=".7"/>`).join(''):'';
+ svg.innerHTML=ticks+bars+ref+line('avgLowPrice','#6cb6ff')+line('avgHighPrice','var(--gold)')+hrs;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
 load();setInterval(load,60000);
 }
 </script>
