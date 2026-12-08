@@ -274,12 +274,13 @@ $('pin').addEventListener('click',()=>{
  if(st.pinned)st.pinned=null;
  else if(lastPicks.length)st.pinned={t:Date.now(),mode:st.mode,M:lastM,picks:lastPicks.map(({id,name,buy,sell,qty,inv,pot,wait})=>({id,name,buy,sell,qty,inv,pot,wait}))};
  save();render()});
-// al pulsar Actualizar ahora: se arma un plan nuevo con los precios de este momento; si estaba fijado, queda fijado el nuevo y el reloj parte de cero
-function refreshPinned(){const P=st.pinned;if(!P||!rows.length)return;
- st.pinned=null;render();
- if(lastPicks.length)st.pinned={t:Date.now(),mode:st.mode,M:lastM,picks:lastPicks.map(({id,name,buy,sell,qty,inv,pot,wait})=>({id,name,buy,sell,qty,inv,pot,wait}))};
- else st.pinned=P; // sin flips nuevos: se mantiene el plan anterior
- save();render();$('status').textContent+=st.pinned===P?' · no hay plan nuevo, se mantiene el anterior':' · plan nuevo'}
+// al pulsar Actualizar ahora con el plan fijado: mismos ítems y cantidades, precios al día; el reloj no se reinicia
+function refreshPinned(){const P=st.pinned;if(!P||!rows.length)return;let ch=0;
+ P.picks=P.picks.map(x=>{const n=rows.find(r=>r.id===x.id);if(!n)return x;
+  const slip=n.side4h?n.spread*0.5*x.qty/n.side4h:0;ch++;
+  return{...x,buy:n.buy,sell:n.sell,inv:n.buy*x.qty,pot:Math.floor((n.margin-slip)*x.qty)}});
+ P.upd=Date.now();save();render();
+ $('status').textContent+=` · precios del plan actualizados (${ch} de ${P.picks.length})`}
 function showPinned(){
  const P=st.pinned,box=$('plan');box.hidden=false;
  const tm=new Date(P.t).toLocaleString('es-ES',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'});
