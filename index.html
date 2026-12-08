@@ -115,7 +115,7 @@ details.f{padding:0 max(4vw,14px)}details.f>summary{display:none}
   <div class="scroll"><table>
     <thead><tr id="hd"></tr></thead><tbody id="tb"></tbody>
   </table></div>
-  <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas. En modo rápido, 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora, para que se llenen antes. En nocturno, el mínimo y el máximo entre los promedios de 1 h y 24 h. En raros, los promedios de 24 h. Tu plan reparte el monto entre tus espacios del GE: en cada espacio elige el flip con más profit esperado, sin repetir ítems y sin poner más del 35 % del monto en uno solo. Cantidad = el menor entre tu límite de compra (2 límites en modo nocturno), tu monto a invertir (si lo pones) y el 20 % (25 % en raros) de lo que se transa en la ventana del modo (4 h, 8 h o 24 h) en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Inversión = ofertar compra × cantidad, lo que necesitas tener para hacer la oferta. Esperar máx. = cuánto esperar a que tu oferta de compra empiece a llenarse: 3 veces el tiempo que, con tu 20 % del volumen, debería tardar la primera unidad (mínimo 5 min, máximo 30). Si pasa ese tiempo sin compras, sube la oferta unos gp o cambia de flip. Profit esperado = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
+  <p class="note">Ofertar compra / venta = precio sugerido para tus ofertas. En modo rápido, 1 gp sobre el promedio de compra y 1 gp bajo el de venta de la última hora (promedio móvil de 12 tramos de 5 min, cambia cada 5 min), para que se llenen antes. En nocturno, el mínimo y el máximo entre los promedios de 1 h y 24 h. En raros, los promedios de 24 h. Tu plan reparte el monto entre tus espacios del GE: en cada espacio elige el flip con más profit esperado, sin repetir ítems y sin poner más del 35 % del monto en uno solo. Cantidad = el menor entre tu límite de compra (2 límites en modo nocturno), tu monto a invertir (si lo pones) y el 20 % (25 % en raros) de lo que se transa en la ventana del modo (4 h, 8 h o 24 h) en el lado con menos volumen (compras o ventas), porque compites con otros flippers. Se descartan ítems cuyo promedio de 1 h se aleja más de un 30 % del de 24 h, o con casi todo el volumen en un solo lado, y por defecto los de ROI sobre 20 %, que casi siempre son operaciones aisladas. Margen = venta − impuesto del GE (2 %, redondeado hacia abajo, máx. 5M por ítem, 0 si vendes por debajo de 50 gp) − compra. Inversión = ofertar compra × cantidad, lo que necesitas tener para hacer la oferta. Esperar máx. = cuánto esperar a que tu oferta de compra empiece a llenarse: 3 veces el tiempo que, con tu 20 % del volumen, debería tardar la primera unidad (mínimo 5 min, máximo 30). Si pasa ese tiempo sin compras, sube la oferta unos gp o cambia de flip. Profit esperado = cantidad × (margen − impacto en el precio). El impacto supone que, cuanto mayor es tu parte del volumen, más tienes que subir tu oferta y bajar tu venta (hasta un 10 % del spread con el 20 % del volumen). La API no publica el libro de órdenes, así que es una estimación. Datos de la API de precios en tiempo real de la OSRS Wiki, se actualizan cada minuto. Se muestran hasta 300 filas.</p>
 </div>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dt"><div class="box">
  <div class="bh"><h3 id="dt"></h3><button class="x" id="dx" aria-label="Cerrar">×</button></div>
@@ -201,12 +201,26 @@ function setMode(m,apply){st.mode=m;
  if(apply)for(const [k,v] of Object.entries(MODES[m].preset)){st.f[k]=String(v);$(k).value=v}
  save();build();render()}
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.m!==st.mode)setMode(b.dataset.m,true)});
+// promedio de la última hora, móvil: se arma con los 12 tramos de 5 min más recientes (la API /1h solo cambia una vez por hora)
+const B5=new Map();
+async function hour5m(){
+ const last=await get('5m');B5.set(last.timestamp,last.data);
+ const want=Array.from({length:12},(_,k)=>last.timestamp-k*300);
+ await Promise.all(want.filter(t=>!B5.has(t)).map(t=>get('5m?timestamp='+t).then(j=>B5.set(t,j.data||{})).catch(()=>{})));
+ for(const t of [...B5.keys()])if(!want.includes(t))B5.delete(t);
+ const acc={};
+ for(const t of want){const d=B5.get(t);if(!d)continue;
+  for(const id in d){const x=d[id],a=acc[id]||(acc[id]={hp:0,hv:0,lp:0,lv:0});
+   if(x.avgHighPrice&&x.highPriceVolume){a.hp+=x.avgHighPrice*x.highPriceVolume;a.hv+=x.highPriceVolume}
+   if(x.avgLowPrice&&x.lowPriceVolume){a.lp+=x.avgLowPrice*x.lowPriceVolume;a.lv+=x.lowPriceVolume}}}
+ const out={};for(const id in acc){const a=acc[id];out[id]={avgHighPrice:a.hv?a.hp/a.hv:null,avgLowPrice:a.lv?a.lp/a.lv:null,highPriceVolume:a.hv,lowPriceVolume:a.lv}}
+ return out}
 async function load(){
  $('status').textContent='Actualizando…';
  try{
   if(!map.length)map=await get('mapping');
-  const [lat,a1,d1]=await Promise.all([get('latest'),get('1h'),get('24h')]);
-  raw={L:lat.data,A:a1.data,H:d1.data};build();
+  const [lat,a1,d1]=await Promise.all([get('latest'),hour5m(),get('24h')]);
+  raw={L:lat.data,A:a1,H:d1.data};build();
 
   $('err').innerHTML='';
   render();
